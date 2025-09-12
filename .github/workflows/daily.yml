@@ -35,3 +35,32 @@ jobs:
       with:
         command: build
         args: -r
+    
+    - uses: actions-rs/cargo@v1
+      name: Build (Default features)
+      with:
+        command: build
+    
+    - uses: actions-rs/cargo@v1
+      name: Build (UBX14)
+      with:
+        command: build 
+        args: --no-default-features --features ubx14
+    
+    - uses: actions-rs/cargo@v1
+      name: Build (UBX23)
+      with:
+        command: build 
+        args: --no-default-features --features ubx23
+
+    - uses: actions-rs/cargo@v1
+      name: Build (UBX27)
+      with:
+        command: build 
+        args: --no-default-features --features ubx27
+
+    - uses: actions-rs/cargo@v1
+      name: Build (UBX31)
+      with:
+        command: build 
+        args: --no-default-features --features ubx31
