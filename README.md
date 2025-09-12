@@ -1,51 +1,80 @@
 RT-NAVI
 =======
 
-[![rust](https://github.com/rtk-rs/rt-navi/actions/workflows/rust.yml/badge.svg)](https://github.com/rtk-rs/rt-navi/actions/workflows/rust.yml)
+[![rust](https://github.com/nav-solutions/rt-navi/actions/workflows/rust.yml/badge.svg)](https://github.com/nav-solutions/rt-navi/actions/workflows/rust.yml)
 [![crates.io](https://img.shields.io/crates/v/rt-navi.svg)](https://crates.io/crates/rt-navi)
 [![crates.io](https://img.shields.io/crates/d/rt-navi.svg)](https://crates.io/crates/rt-navi)
 
-[![License](https://img.shields.io/badge/license-MPL_2.0-orange?style=for-the-badge&logo=mozilla)](https://github.com/rtk-rs/binex/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-MPL_2.0-orange?style=for-the-badge&logo=mozilla)](https://github.com/nav-solutions/binex/blob/main/LICENSE)
 
-`rt-navi` is our real-time navigation application. It proposes interfaces to our 
-[GNSS-RTK solver](https://github.com/rtk-rs/gnss-rtk) and supports one U-Blox receiver,
-since Rust language offers great support for these devices.
+`rt-navi` is a proof-of-concept that real-time application of our
+[P.V.T solver](https://github.com/nav-solutions/gnss-rtk) is possible and gives correct results.
+To do that, we use a U-Blox GNSS receiver that we operate in "raw/manual" mode and serves mostly as a measurement system
+that we feed to the solver. The solver resolves does all the work and we eventually compare the manual performance to the
+firmware. We use U-Blox receivers because they are well documented, well supported and fully capable,
+that many not apply to other manufacturers.
 
-If support for other devices appear, it should be easy to propose other interfaces.
+`rt-navi` is not particularly tied to the receiver, if support for other ever become feasible,
+we may give it a try.
 
-`rt-navi` expects a single serial interface and currently does not manage several receivers.
+`rt-navi` expects a single serial interface and currently does operate with a single receiver.
 
 Licensing
 =========
 
-This application is part of the [RTK-rs framework](https://github.com/rtk-rs) which
-is delivered under the [Mozilla V2 Public](https://www.mozilla.org/en-US/MPL/2.0) license.
+This application is part of the [Nav-solutions framework](https://github.com/nav-solutions) and
+is licensed under [Mozilla V2 Public](https://www.mozilla.org/en-US/MPL/2.0) license.
 
-PPP / RTK 
+PPP / RTK
 =========
 
-`rt-navi` offers direct/absolute navigation by default (also referred to as `PPP`).  
+`rt-navi` deploys PPP navigation (direct/absolute) by default. A `RTK` proof of concept will be developed in near future.
 
-An `RTK` option will be developped in near future.
+The PPP navigation mode is compatible with any U-Blox supporting the RAW messaging. RTK is feasible starting from F9P serie.
 
-Compilation
-===========
+Getting started
+===============
 
-The U-Blox library (one of our dependency) is not compatible with `--all-features`, as we use
-compilation features to select the U-Blox protocol (read down below). So `rt-navi` is not compatible
-with this compilation mode, you have to select the features you are interested one by one.
+Install the latest release from the official portal:
 
-Cross-compilation
+```bash
+cargo install rt-navi
+```
+
+Build from source
 =================
 
-`rt-navi` is compatible with cross-compilation, but it currently requires support of the `std` library.
+Download our latest application and build it manually.
+`rt-navi` can then be cross-compiled but it requires the `std` library.
+
+```bash
+git clone https://github.com/nav-solutions/rt-navi
+cargo build -r
+```
+
+`rt-navi` cannot be compiled with `--all-features` (currently).  
+We use features to select the U-Blox protocol revision, and you can only select one at a time.
+The default UBX protocol to be compiled is `v23`.
+
+In this example, we switch to more recent protocol:
+
+```bash
+cargo build --no-default-features --ubx31
+```
+
+List of supported revisions:
+
+- V14
+- V23
+- V27
+- V31
 
 Deployment
 ==========
 
-Activate `$RUST_LOG` to have more information. Use `trace` to unlock all traces.
+Use `-p,--port` to specify the serial interface to the U-Blox. 
 
-Use `-p` to specify the serial interface to the U-Blox. 
+`rt-navi` uses the `$RUST_LOG` environment variable to define its logging behavior. Use `trace` to unlock all traces.
 
 ```bash
 RUST_LOG=debug rt-navi -p /dev/ttyACM0
@@ -116,6 +145,6 @@ Ecosystem
 - [ANISE](https://github.com/nyx-space/anise)
 - [Hifitime](https://github.com/nyx-space/hifitime)
 - [Nyx-Space](https://github.com/nyx-space/nyx)
-- [SP3](https://github.com/rtk-rs/sp3)
-- [GNSS-RTK](https://github.com/rtk-rs/gnss-rtk)
+- [SP3](https://github.com/nav-solutions/sp3)
+- [GNSS-RTK](https://github.com/nav-solutions/gnss-rtk)
 - [UBlox](https://github.com/ublox-rs/ublox)

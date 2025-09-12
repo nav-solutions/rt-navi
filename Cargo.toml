@@ -1,11 +1,11 @@
 [package]
 name = "rt-navi"
-version = "0.0.1"
+version = "0.0.2"
 license = "MPL-2.0"
 authors = ["Guillaume W. Bres <guillaume.bressaix@gmail.com>"]
 description = "High precision navigation in real time"
-homepage = "https://github.com/rtk-rs/rt-navi"
-repository = "https://github.com/rtk-rs/rt-navi"
+homepage = "https://github.com/nav-solutions/rt-navi"
+repository = "https://github.com/nav-solutions/rt-navi"
 keywords = ["navigation", "gps", "glonass", "galileo", "timing"]
 categories = [
     "science",
@@ -18,29 +18,20 @@ readme = "README.md"
 
 [features]
 
-# U-Blox v23 by default
-default = ["ubx_proto23"]
+# U-Blox v23 protocol by default
+default = ["ubx23"]
 
-# Select U-Blox v14 protocol
-ubx_proto14 = ["ublox/ubx_proto14"]
+# U-Blox v14 protocol
+ubx14 = ["ublox/ubx_proto14"]
 
 # Select U-Blox v23 protocol
-ubx_proto23 = ["ublox/ubx_proto23"]
+ubx23 = ["ublox/ubx_proto23"]
 
 # Select U-Blox v27 protocol
-ubx_proto27 = ["ublox/ubx_proto27"]
+ubx27 = ["ublox/ubx_proto27"]
 
 # Select U-Blox v31 protocol
-ubx_proto31 = ["ublox/ubx_proto31"]
-
-[dependencies.ublox]
-git = "https://github.com/ublox-rs/ublox"
-rev = "2fa6761b2ccd4344326ad55f0dadc5965e06e957"
-features = [
-    "std",
-    "sfrbx-gps",
-    "ubx_proto23"
-]
+ubx31 = ["ublox/ubx_proto31"]
 
 [dependencies.gnss-rtk]
 git = "https://github.com/rtk-rs/gnss-rtk"
@@ -49,16 +40,6 @@ features = [
     "serde",
     "embed_ephem"
 ]
-
-[dependencies.gnss-protos]
-version = "0.0.2"
-features = [
-    "gps"
-]
-
-[dependencies.rtcm-rs]
-version = "0.11"
-optional = true
 
 [dependencies]
 log = "0.4"
@@ -72,6 +53,8 @@ tokio = { version = "1.45.0", features = ["full"] }
 clap = { version = "4.5", features = ["derive", "color"] }
 hifitime = { version = "4.1", features = ["std"] }
 anise = { version = "0.6", features = ["embed_ephem"] }
-
+rtcm-rs = { version = "0.11", optional = true }
 ratatui = { version = "0.29", features = ["crossterm"] }
+gnss-protos = { version = "0.0.2", features = ["gps"] }
 # tui-logger = { version = "0.17", features = ["crossterm", "tracing-support"] }
+ublox = { version = "0.6", default-features = false, features = ["std", "sfrbx-gps"] }

@@ -18,34 +18,58 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v3
-    - uses: actions-rs/toolchain@v1
-      name: Install Rust
-      with:
-        toolchain: stable
-        override: true
-    
-    - name: Dependencies 
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y libudev-dev
 
     - uses: actions-rs/cargo@v1
       name: Linter 
       with:
         command: fmt
         args: --all -- --check
+
+    - uses: actions-rs/toolchain@v1
+      name: Install Rust
+      with:
+        toolchain: 1.82.0
+        override: true
     
+    - name: Dependencies 
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libudev-dev
+    
+    - uses: actions-rs/cargo@v1
+      name: Run Tests
+      with:
+        command: test
+        args: --verbose
+
     - uses: actions-rs/cargo@v1
       name: Build (Default features)
       with:
         command: build
-        args: --release
     
     - uses: actions-rs/cargo@v1
-      name: Test
+      name: Build (UBX14)
       with:
-        command: test
-        args: --verbose
+        command: build 
+        args: --no-default-features --features ubx14
+    
+    - uses: actions-rs/cargo@v1
+      name: Build (UBX23)
+      with:
+        command: build 
+        args: --no-default-features --features ubx23
+
+    - uses: actions-rs/cargo@v1
+      name: Build (UBX27)
+      with:
+        command: build 
+        args: --no-default-features --features ubx27
+
+    - uses: actions-rs/cargo@v1
+      name: Build (UBX31)
+      with:
+        command: build 
+        args: --no-default-features --features ubx31
     
   windows-build:
     runs-on: windows-latest
