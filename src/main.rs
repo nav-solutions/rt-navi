@@ -1,15 +1,15 @@
 /*
- * rt-navi is part of the rtk-rs framework.
+ * rt-navi is part of the Nav-solutions framework.
  *
  * Authors: Guillaume W. Bres <guillaume.bressaix@gmail.com> et al.
- * (cf. https://github.com/rtk-rs/rt-navi/graphs/contributors)
- * This framework is shipped under Mozilla Public V2 license.
+ * (cf. https://github.com/nav-solutions/rt-navi/graphs/contributors)
+ * This framework is licensed under Mozilla Public V2 license.
  *
  * Documentation:
  *
- *   https://github.com/rtk-rs/
- *   https://github.com/rtk-rs/gnss-rtk
- *   https://github.com/ublox-rx/ublox
+ *   https://github.com/nav-solutions/
+ *   https://github.com/nav-solutions/gnss-rtk
+ *   https://github.com/ublox-rs/ublox
  */
 
 mod bias;
