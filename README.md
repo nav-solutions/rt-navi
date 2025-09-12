@@ -32,24 +32,49 @@ PPP / RTK
 
 The PPP navigation mode is compatible with any U-Blox supporting the RAW messaging. RTK is feasible starting from F9P serie.
 
-Compilation
-===========
+Getting started
+===============
 
-The U-Blox library (one of our dependency) is not compatible with `--all-features`, as we use
-compilation features to select the U-Blox protocol (read down below). So `rt-navi` is not compatible
-with this compilation mode, you have to select the features you are interested one by one.
+Install the latest release from the official portal:
 
-Cross-compilation
+```bash
+cargo install rt-navi
+```
+
+Build from source
 =================
 
-`rt-navi` is compatible with cross-compilation, but it currently requires support of the `std` library.
+Download our latest application and build it manually.
+`rt-navi` can then be cross-compiled but it requires the `std` library.
+
+```bash
+git clone https://github.com/nav-solutions/rt-navi
+cargo build -r
+```
+
+`rt-navi` cannot be compiled with `--all-features` (currently).  
+We use features to select the U-Blox protocol revision, and you can only select one at a time.
+The default UBX protocol to be compiled is `v23`.
+
+In this example, we switch to more recent protocol:
+
+```bash
+cargo build --no-default-features --ubx31
+```
+
+List of supported revisions:
+
+- V14
+- V23
+- V27
+- V31
 
 Deployment
 ==========
 
-Activate `$RUST_LOG` to have more information. Use `trace` to unlock all traces.
+Use `-p,--port` to specify the serial interface to the U-Blox. 
 
-Use `-p` to specify the serial interface to the U-Blox. 
+`rt-navi` uses the `$RUST_LOG` environment variable to define its logging behavior. Use `trace` to unlock all traces.
 
 ```bash
 RUST_LOG=debug rt-navi -p /dev/ttyACM0
