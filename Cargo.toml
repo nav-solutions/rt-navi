@@ -35,7 +35,8 @@ ubx_proto31 = ["ublox/ubx_proto31"]
 
 [dependencies.ublox]
 git = "https://github.com/ublox-rs/ublox"
-rev = "2fa6761b2ccd4344326ad55f0dadc5965e06e957"
+version = "0.6"
+default-features = false
 features = [
     "std",
     "sfrbx-gps",
