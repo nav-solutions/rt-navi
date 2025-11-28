@@ -57,4 +57,4 @@ rtcm-rs = { version = "0.11", optional = true }
 ratatui = { version = "0.29", features = ["crossterm"] }
 gnss-protos = { version = "0.0.2", features = ["gps"] }
 # tui-logger = { version = "0.17", features = ["crossterm", "tracing-support"] }
-ublox = { version = "0.6", default-features = false, features = ["std", "sfrbx-gps"] }
+ublox = { version = "0.8", default-features = false, features = ["std", "sfrbx-gps"] }
