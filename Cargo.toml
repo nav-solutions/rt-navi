@@ -34,7 +34,7 @@ ubx27 = ["ublox/ubx_proto27"]
 ubx31 = ["ublox/ubx_proto31"]
 
 [dependencies.gnss-rtk]
-git = "https://github.com/rtk-rs/gnss-rtk"
+git = "https://github.com/nav-solutions/gnss-rtk"
 rev = "5eb681c3f6f123d36b1c5b46cf27429bcf45f3f7"
 features = [
     "serde",
