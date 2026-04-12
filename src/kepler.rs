@@ -3,7 +3,7 @@ use log::debug;
 use std::{cell::RefCell, f64::consts::PI};
 
 use gnss_rtk::prelude::{
-    Duration, Epoch, Frame, Orbit, OrbitSource, TimeScale, SPEED_OF_LIGHT_M_S, SV,
+    Duration, Epoch, Frame, Orbit, OrbitSource, SPEED_OF_LIGHT_M_S, SV, TimeScale,
 };
 
 use gnss_protos::{GpsQzssFrame1, GpsQzssFrame2, GpsQzssFrame3};

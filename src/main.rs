@@ -28,7 +28,7 @@ extern crate log;
 
 use thiserror::Error;
 
-use gnss_rtk::prelude::{Almanac, Config, Method, Rc, User, EARTH_J2000, PPP};
+use gnss_rtk::prelude::{Almanac, Config, EARTH_J2000, Method, PPP, Rc, User};
 
 use tokio::sync::mpsc;
 
@@ -117,8 +117,10 @@ async fn main() -> Result<(), Error> {
                         Ok(pvt) => {
                             let (lat, long, alt) = pvt.lat_long_alt_deg_deg_m;
 
-                            info!("new solution | lat={:.6}° long={:.6} alt={:.6}m | dt={:.6E}s drift={:.6E}s/s", 
-                                lat, long, alt, pvt.clock_offset_s, pvt.clock_drift_s_s);
+                            info!(
+                                "new solution | lat={:.6}° long={:.6} alt={:.6}m | dt={:.6E}s drift={:.6E}s/s",
+                                lat, long, alt, pvt.clock_offset_s, pvt.clock_drift_s_s
+                            );
                         },
                         Err(e) => {
                             error!("ppp error: {}", e);
