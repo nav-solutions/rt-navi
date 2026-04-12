@@ -5,6 +5,7 @@ RT-NAVI
 [![crates.io](https://img.shields.io/crates/v/rt-navi.svg)](https://crates.io/crates/rt-navi)
 [![crates.io](https://img.shields.io/crates/d/rt-navi.svg)](https://crates.io/crates/rt-navi)
 
+[![MRSV](https://img.shields.io/badge/MSRV-1.85.0-orange?style=for-the-badge)](https://github.com/rust-lang/rust/releases/tag/1.85.0)
 [![License](https://img.shields.io/badge/license-MPL_2.0-orange?style=for-the-badge&logo=mozilla)](https://github.com/nav-solutions/binex/blob/main/LICENSE)
 
 `rt-navi` is a proof-of-concept that real-time application of our
