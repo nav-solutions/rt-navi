@@ -4,7 +4,7 @@ use gnss_protos::{
     GpsQzssFrame, GpsQzssFrame1, GpsQzssFrame2, GpsQzssFrame3, GpsQzssHow, GpsQzssSubframe,
 };
 
-use gnss_rtk::prelude::{ClockCorrection, Duration, Epoch, TimeScale, SV};
+use gnss_rtk::prelude::{ClockCorrection, Duration, Epoch, SV, TimeScale};
 
 #[derive(Debug, Default, Clone)]
 pub struct GpsSvEphemeris {

@@ -1,4 +1,4 @@
-use clap::{value_parser, Arg, Command};
+use clap::{Arg, Command, value_parser};
 use log::debug;
 use serialport::{FlowControl as SerialFlowControl, SerialPort};
 use std::time::Duration;

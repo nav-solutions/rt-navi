@@ -1,4 +1,4 @@
-use crate::{cli::SerialPortOpts, ephemeris::EphemerisBuffer, Error};
+use crate::{Error, cli::SerialPortOpts, ephemeris::EphemerisBuffer};
 use chrono::prelude::*;
 use std::time::Duration as StdDuration;
 
@@ -6,10 +6,10 @@ mod device;
 use device::Device;
 
 use ublox::{
-    cfg_val::CfgVal, AlignmentToReferenceTime, CfgLayerSet, CfgMsgAllPortsBuilder, CfgRate,
-    CfgRateBuilder, CfgValSetBuilder, GnssFixType, MonVer, NavPvt, PacketRef as UbxPacketRef,
+    AlignmentToReferenceTime, CfgLayerSet, CfgMsgAllPortsBuilder, CfgRate, CfgRateBuilder,
+    CfgValSetBuilder, GnssFixType, MonVer, NavPvt, PacketRef as UbxPacketRef,
     Position as UbxPosition, RxmRawx, RxmSfrbx, RxmSfrbxInterpreted, UbxPacketRequest,
-    Velocity as UbxVelocity,
+    Velocity as UbxVelocity, cfg_val::CfgVal,
 };
 
 use serialport::{
@@ -20,7 +20,7 @@ use serialport::{
 use tokio::sync::mpsc::Sender;
 
 use gnss_rtk::prelude::{
-    Candidate, Carrier, Constellation, Duration, Epoch, Observation, TimeScale, SV,
+    Candidate, Carrier, Constellation, Duration, Epoch, Observation, SV, TimeScale,
 };
 
 use crate::kepler::SVKepler;

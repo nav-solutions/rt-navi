@@ -6,7 +6,7 @@ use std::{
 mod ubx;
 pub use ubx::CommandBuilder as UbxCommandBuilder;
 
-use clap::{value_parser, Arg, ArgAction, ArgMatches, ColorChoice, Command};
+use clap::{Arg, ArgAction, ArgMatches, ColorChoice, Command, value_parser};
 
 pub struct SerialPortOpts {
     pub port_name: String,
