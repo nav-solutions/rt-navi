@@ -91,7 +91,7 @@ impl KeplerBuffer {
 }
 
 impl OrbitSource for KeplerBuffer {
-    fn next_at(&self, epoch: Epoch, sv: SV, frame: Frame) -> Option<Orbit> {
+    fn state_at(&self, epoch: Epoch, sv: SV, frame: Frame) -> Option<Orbit> {
         debug!("{} request @ {}", sv, epoch);
 
         let buffer = self.buffer.borrow();
