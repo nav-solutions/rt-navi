@@ -6,10 +6,13 @@ mod device;
 use device::Device;
 
 use ublox::{
-    AlignmentToReferenceTime, CfgLayerSet, CfgMsgAllPortsBuilder, CfgRate, CfgRateBuilder,
-    CfgValSetBuilder, GnssFixType, MonVer, NavPvt, PacketRef as UbxPacketRef,
-    Position as UbxPosition, RxmRawx, RxmSfrbx, RxmSfrbxInterpreted, UbxPacketRequest,
-    Velocity as UbxVelocity, cfg_val::CfgVal,
+    AnyPacketRef, Position as UbxPosition, RxmRawx, RxmSfrbx, RxmSfrbxInterpreted,
+    UbxPacketRequest, Velocity as UbxVelocity,
+    cfg_val::CfgVal,
+    packets::{
+        AlignmentToReferenceTime, CfgLayerSet, CfgMsgAllPortsBuilder, CfgRate, CfgRateBuilder,
+        CfgValSetBuilder, GnssFixType, MonVer, NavPvt, PacketRef as UbxPacketRef,
+    },
 };
 
 use serialport::{
@@ -20,7 +23,14 @@ use serialport::{
 use tokio::sync::mpsc::Sender;
 
 use gnss_rtk::prelude::{
-    Candidate, Carrier, Constellation, Duration, Epoch, Observation, SV, TimeScale,
+    Candidate,
+    Carrier,
+    Constellation,
+    // Duration,
+    Epoch,
+    Observation,
+    SV,
+    TimeScale,
 };
 
 use crate::kepler::SVKepler;
@@ -215,14 +225,6 @@ impl Ublox {
 
                             // In cycles !
                             // candidate.set_ambiguous_phase_range_m(carrier, meas.cp_mes());
-
-                            if let Some(corr) = eph_buffer.clock_correction(t_gpst, sv) {
-                                candidate.set_clock_correction(corr);
-                            }
-
-                            if let Some(tgd) = eph_buffer.tgd(sv) {
-                                candidate.set_group_delay(tgd);
-                            }
                         } else {
                             let observation =
                                 Observation::pseudo_range(carrier, meas.pr_mes(), None);
@@ -231,15 +233,6 @@ impl Ublox {
                             //         .with_ambiguous_phase_range_m(meas.cp_mes());
 
                             let mut cd = Candidate::new(sv, t_gpst, vec![observation]);
-
-                            if let Some(corr) = eph_buffer.clock_correction(t_gpst, sv) {
-                                cd.set_clock_correction(corr);
-                            }
-
-                            if let Some(tgd) = eph_buffer.tgd(sv) {
-                                cd.set_group_delay(tgd);
-                            }
-
                             candidates.push(cd);
                         }
                     }
@@ -292,7 +285,7 @@ impl Ublox {
                                         match interprated {
                                             RxmSfrbxInterpreted::GpsQzss(gps) => {
                                                 debug!("UBX-SFRBX ({}) - {:?}", sv, gps);
-                                                eph_buffer.update(sv, gps);
+                                                eph_buffer.update_gps_qzss_subframe(sv, gps);
                                             },
                                         }
                                     }
@@ -346,16 +339,12 @@ impl Ublox {
                 candidates.clear();
             }
 
-            for eph in eph_buffer.buffer.iter() {
-                if let Some(validated) = eph.validate() {
-                    let keplerian = validated.to_kepler(latest_t);
-
-                    match self.tx.send(Message::Kepler(keplerian)).await {
-                        Ok(_) => {},
-                        Err(e) => {
-                            error!("Failed to update {} keplerian state: {}", eph.sv, e);
-                        },
-                    }
+            for sat_kepler in eph_buffer.resolved_keplerian_states(latest_t) {
+                match self.tx.send(Message::Kepler(keplerian)).await {
+                    Ok(_) => {},
+                    Err(e) => {
+                        error!("Failed to update {} keplerian state: {}", eph.sv, e);
+                    },
                 }
             }
         }

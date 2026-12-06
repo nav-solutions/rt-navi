@@ -28,13 +28,15 @@ extern crate log;
 
 use thiserror::Error;
 
-use gnss_rtk::prelude::{Almanac, Config, EARTH_J2000, Method, PPP, Rc, User};
+use gnss_rtk::prelude::{
+    Almanac, Config, EARTH_J2000, Method, Rc, Solver, UserParameters, UserProfile,
+};
 
 use tokio::sync::mpsc;
 
 use ublox::{Message, Ublox};
 
-use crate::{bias::BiasModels, cli::Cli, kepler::KeplerBuffer, time::Time};
+use crate::{cli::Cli, kepler::KeplerBuffer, time::Time};
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -70,25 +72,27 @@ async fn main() -> Result<(), Error> {
     // create channels
     let (ublox_tx, mut ublox_rx) = mpsc::channel(16);
 
-    let bias = BiasModels {};
     let time_source = Time {};
 
     let kepler_buf = Rc::new(KeplerBuffer::new());
 
-    let mut user_profile = User::default();
+    let mut user_profile = UserProfile::default();
+    let mut user_params = UserParameters::default();
 
     let mut cfg = Config::default();
     cfg.solver.max_gdop = 10.0;
 
     debug!("deployed with {} {:#?}", user_profile, cfg);
 
-    let mut ppp = PPP::new_survey(
+    let mut solver = Solver::new_survey(
         almanac,
         frame,
         cfg,
         Rc::clone(&kepler_buf),
+        Rc::clone(&kepler_buf),
+        Rc::clone(&kepler_buf),
+        Rc::clone(&kepler_buf),
         time_source,
-        bias,
     );
 
     info!("solver deployed");
@@ -110,10 +114,10 @@ async fn main() -> Result<(), Error> {
         while let Some(msg) = ublox_rx.recv().await {
             match msg {
                 Message::Proposal(candidates) => {
-                    let epoch = candidates[0].t;
+                    let epoch = candidates[0].epoch;
                     debug!("{} - new proposal ({} candidates)", epoch, candidates.len());
 
-                    match ppp.resolve(user_profile, epoch, &candidates) {
+                    match solver.ppp(epoch, user_params, &candidates) {
                         Ok(pvt) => {
                             let (lat, long, alt) = pvt.lat_long_alt_deg_deg_m;
 
@@ -123,8 +127,8 @@ async fn main() -> Result<(), Error> {
                             );
                         },
                         Err(e) => {
-                            error!("ppp error: {}", e);
-                            ppp.reset();
+                            error!("solver error: {}", e);
+                            solver.reset();
                         },
                     }
                 },

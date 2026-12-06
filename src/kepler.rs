@@ -1,14 +1,21 @@
-use anise::math::Matrix3;
+// use anise::math::Matrix3;
 use log::debug;
 use std::{cell::RefCell, f64::consts::PI};
 
 use gnss_rtk::prelude::{
-    Duration, Epoch, Frame, Orbit, OrbitSource, SPEED_OF_LIGHT_M_S, SV, TimeScale,
+    // Duration,
+    Epoch,
+    Frame,
+    Orbit,
+    OrbitSource,
+    // SPEED_OF_LIGHT_M_S,
+    SV,
+    TimeScale,
 };
 
-use gnss_protos::{GpsQzssFrame1, GpsQzssFrame2, GpsQzssFrame3};
+use gnss_protos::gps::lnav::{GpsQzssLnavSubframe1, GpsQzssLnavSubframe2, GpsQzssLnavSubframe3};
 
-use crate::ephemeris::GpsSvEphemeris;
+// use crate::ephemeris::GpsQzssLnavSatEphemeris;
 
 use nalgebra::{Rotation3, Vector3};
 
@@ -31,42 +38,42 @@ pub struct SVKepler {
     omega: f64,
     omega0: f64,
     omega_dot: f64,
-    toc_gpst: Epoch,
-    toe_gpst: Epoch,
+    toc: Epoch,
+    toe: Epoch,
     toe_s: f64,
 }
 
 impl SVKepler {
-    pub fn from_gps(
+    pub fn from_gps_qzss_lnav(
         sv: SV,
         toe_s: f64,
-        toc_gpst: Epoch,
-        toe_gpst: Epoch,
-        frame1: &GpsQzssFrame1,
-        frame2: &GpsQzssFrame2,
-        frame3: &GpsQzssFrame3,
+        toc: Epoch,
+        toe: Epoch,
+        sbf1: &GpsQzssLnavSubframe1,
+        sbf2: &GpsQzssLnavSubframe2,
+        sbf3: &GpsQzssLnavSubframe3,
     ) -> Self {
         Self {
             sv,
             toe_s,
-            toc_gpst,
-            toe_gpst,
-            e: frame2.e,
-            cuc: frame2.cuc,
-            cus: frame2.cus,
-            crc: frame3.crc,
-            crs: frame2.crs,
-            cic: frame3.cic,
-            cis: frame3.cis,
-            week: frame1.week,
-            m0: frame2.m0 * PI,
-            i0: frame3.i0 * PI,
-            i_dot: frame3.idot * PI,
-            delta_n: frame2.dn * PI,
-            a: frame2.sqrt_a.powi(2),
-            omega: frame3.omega * PI,
-            omega0: frame3.omega0 * PI,
-            omega_dot: frame3.omega_dot * PI,
+            toc,
+            toe,
+            e: sbf2.e,
+            cuc: sbf2.cuc,
+            cus: sbf2.cus,
+            crc: sbf3.crc,
+            crs: sbf2.crs,
+            cic: sbf3.cic,
+            cis: sbf3.cis,
+            week: sbf1.week,
+            m0: sbf2.m0 * PI,
+            i0: sbf3.i0 * PI,
+            i_dot: sbf3.idot * PI,
+            delta_n: sbf2.dn * PI,
+            a: sbf2.sqrt_a.powi(2),
+            omega: sbf3.omega * PI,
+            omega0: sbf3.omega0 * PI,
+            omega_dot: sbf3.omega_dot * PI,
         }
     }
 }

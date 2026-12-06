@@ -8,17 +8,20 @@ RT-NAVI
 [![MRSV](https://img.shields.io/badge/MSRV-1.87.0-orange?style=for-the-badge)](https://github.com/rust-lang/rust/releases/tag/1.87.0)
 [![License](https://img.shields.io/badge/license-MPL_2.0-orange?style=for-the-badge&logo=mozilla)](https://github.com/nav-solutions/binex/blob/main/LICENSE)
 
-`rt-navi` is a proof-of-concept that real-time application of our
-[P.V.T solver](https://github.com/nav-solutions/gnss-rtk) is possible and gives correct results.
-To do that, we use a U-Blox GNSS receiver that we operate in "raw/manual" mode and serves mostly as a measurement system
-that we feed to the solver. The solver resolves does all the work and we eventually compare the manual performance to the
-firmware. We use U-Blox receivers because they are well documented, well supported and fully capable,
-that many not apply to other manufacturers.
+`rt-navi` is small command-line / terminal UI application that demonstrates
+[GNSS-RTK](https://github.com/nav-solutions/gnss-rtk) applies to real-time navigation.
 
-`rt-navi` is not particularly tied to the receiver, if support for other ever become feasible,
-we may give it a try.
+The [`RINEX command line`](https://github.com/nav-solutions/rinex-cli) and several other
+GNSS-Qc examples already demonstrates correct application to post-processing. In this other use case,
+the solver consumes data points right after sampling and is intimitely tied to the hardware.
+We use a UBlox receiver, which is well known and supported in Rust programming language.
+These receivers allow to access the raw data points, the observations are fed to the solver
+and we compare this "manual" solution to the solution found by the ASIC.
 
-`rt-navi` expects a single serial interface and currently does operate with a single receiver.
+There is no reason `rt-navi` should be tied to the receiver, UBX being the easiest and most stable
+protocol to use for this demo. 
+
+`rt-navi` requires a single receiver through a single serial interface.
 
 Licensing
 =========
@@ -29,9 +32,15 @@ is licensed under [Mozilla V2 Public](https://www.mozilla.org/en-US/MPL/2.0) lic
 PPP / RTK
 =========
 
-`rt-navi` deploys PPP navigation (direct/absolute) by default. A `RTK` proof of concept will be developed in near future.
+`rt-navi` supports all absolute navigation techniques provided by GNSS-RTK:
 
-The PPP navigation mode is compatible with any U-Blox supporting the RAW messaging. RTK is feasible starting from F9P serie.
+- SPP: Single Point Positioning: using L1 signal modulation
+- CPP: Code Precise Positioning: using L1 and L2 or L5 signal modulation
+- PPP: Precise Point Positioning: using L1 and L2 or L5 signal phase
+
+Differential techniques such as RTK, that require connecting to a remote base are not supported by this app.
+The [`RINEX command line`](https://github.com/nav-solutions/rinex-cli) allows you to run RTK workflows,
+but it will require to save the data points into an intermediate CRINEX or RINEX buffer.
 
 Getting started
 ===============

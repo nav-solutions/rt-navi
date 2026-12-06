@@ -5,14 +5,14 @@ use std::{
 
 use serialport::SerialPort;
 
-use ublox::{PacketRef, Parser, UbxPacketMeta};
+use ublox::{AnyPacketRef, Parser, UbxPacketMeta};
 
 pub trait UbxPacketHandler {
     fn handle(&mut self, _packet: PacketRef<'_>) {}
 }
 
 /// Implement handler for simple callbacks / closures
-impl<F: FnMut(PacketRef)> UbxPacketHandler for F {
+impl<F: FnMut(AnyPacketRef)> UbxPacketHandler for F {
     fn handle(&mut self, package: PacketRef) {
         self(package)
     }
@@ -72,7 +72,7 @@ impl Device {
         self.port.write_all(data)
     }
 
-    pub fn on_data_available<F: FnMut(ublox::PacketRef)>(
+    pub fn on_data_available<F: FnMut(ublox::AnyPacketRef)>(
         &mut self,
         mut callback: F,
     ) -> IoResult<()> {
@@ -118,7 +118,7 @@ impl Device {
 
         while !found_packet {
             self.on_data_available(|packet| {
-                if let PacketRef::AckAck(ack) = packet {
+                if let AnyPacketRef::AckAck(ack) = packet {
                     if ack.class() == T::CLASS && ack.msg_id() == T::ID {
                         found_packet = true;
                     }

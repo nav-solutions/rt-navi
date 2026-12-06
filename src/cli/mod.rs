@@ -1,12 +1,19 @@
-use std::{
-    path::{Path, PathBuf},
-    str::FromStr,
-};
+// use std::{
+//    path::{Path, PathBuf},
+//    str::FromStr,
+// };
 
 mod ubx;
 pub use ubx::CommandBuilder as UbxCommandBuilder;
 
-use clap::{Arg, ArgAction, ArgMatches, ColorChoice, Command, value_parser};
+use clap::{
+    Arg,
+    // ArgAction,
+    ArgMatches,
+    ColorChoice,
+    Command,
+    value_parser,
+};
 
 pub struct SerialPortOpts {
     pub port_name: String,

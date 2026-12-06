@@ -1,7 +1,7 @@
 use clap::{Arg, Command, value_parser};
-use log::debug;
-use serialport::{FlowControl as SerialFlowControl, SerialPort};
-use std::time::Duration;
+// use log::debug;
+// use serialport::{FlowControl as SerialFlowControl, SerialPort};
+// use std::time::Duration;
 
 pub struct CommandBuilder {}
 

@@ -47,7 +47,7 @@ tokio = { version = "1.45", features = ["full"] }
 clap = { version = "4.5", features = ["derive", "color"] }
 hifitime = { version = "4", features = ["std"] }
 rtcm-rs = { version = "0.11", optional = true }
-ratatui = { version = "0.29", features = ["crossterm"] }
-gnss-protos = { version = "0.0.2", features = ["gps"] }
-# tui-logger = { version = "0.17", features = ["crossterm", "tracing-support"] }
-ublox = { version = "0.6", default-features = false, features = ["std", "sfrbx-gps"] }
+ratatui = { version = "0.30", features = ["crossterm"] }
+gnss-protos = { version = "0.2", features = ["gps"] }
+# ublox = { version = "0.6", default-features = false, features = ["std", "sfrbx-gps"] }
+ublox = { git = "https://github.com/ublox-rs/ublox", branch = "update/gps_qzss_sfrbx", default-features = false, features = ["std", "sfrbx-gps-lnav"] }
