@@ -6,14 +6,7 @@
 mod ubx;
 pub use ubx::CommandBuilder as UbxCommandBuilder;
 
-use clap::{
-    Arg,
-    // ArgAction,
-    ArgMatches,
-    ColorChoice,
-    Command,
-    value_parser,
-};
+use clap::{Arg, ArgAction, ArgMatches, ColorChoice, Command, value_parser};
 
 pub struct SerialPortOpts {
     pub port_name: String,
@@ -57,9 +50,24 @@ impl Cli {
                             .default_value("9600")
                             .long_help("Serial port baud rate"),
                     )
+                    .next_help_heading("User Interface")
+                    .arg(
+                        Arg::new("headless")
+                            .long("headless")
+                            .action(ArgAction::SetTrue)
+                            .long_help(
+                                "Disable the terminal user interface.
+Logs are then simply printed to stdout (see RUST_LOG).",
+                            ),
+                    )
                     .get_matches()
             },
         }
+    }
+
+    /// True when the terminal user interface should not be deployed
+    pub fn headless(&self) -> bool {
+        self.matches.get_flag("headless")
     }
 
     pub fn serial_port_opts(&self) -> SerialPortOpts {

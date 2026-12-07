@@ -26,14 +26,7 @@ use serialport::{
 use tokio::sync::mpsc::Sender;
 
 use gnss_rtk::prelude::{
-    Candidate,
-    Carrier,
-    Constellation,
-    // Duration,
-    Epoch,
-    Observation,
-    SV,
-    TimeScale,
+    Candidate, Carrier, Constellation, Duration, Epoch, Observation, SV, TimeScale,
 };
 
 use crate::kepler::SVKepler;
@@ -64,6 +57,25 @@ pub enum Message {
 
     /// Proposal
     Proposal(Vec<Candidate>),
+
+    /// Navigation solution resolved by the u-blox firmware
+    UbxFix(UbxFix),
+}
+
+/// Navigation solution resolved by the u-blox firmware (UBX-NAV-PVT)
+#[derive(Debug, Copy, Clone)]
+pub struct UbxFix {
+    /// Navigation [Epoch] (in [TimeScale::GPST])
+    pub epoch: Epoch,
+
+    /// Latitude, longitude (degrees) and height above WGS84 ellipsoid (meters)
+    pub lat_long_alt_deg_deg_m: (f64, f64, f64),
+
+    /// Horizontal and vertical accuracy estimates (meters)
+    pub h_v_accuracy_m: (f64, f64),
+
+    /// Number of satellites used by the firmware
+    pub num_sv: u8,
 }
 
 pub struct Ublox {
@@ -220,6 +232,7 @@ impl Ublox {
         let mut latest_t = Option::<Epoch>::None;
         let mut eph_buffer = EphemerisBuffer::new();
         let mut candidates = Vec::<Candidate>::with_capacity(8);
+        let mut fixes = Vec::<UbxFix>::with_capacity(2);
 
         // latest keplerian state we published, for each satellite
         let mut published = Vec::<SVKepler>::with_capacity(16);
@@ -296,6 +309,36 @@ impl Ublox {
                     if has_posvel {
                         let pos: UbxPosition = (&sol).into();
                         let vel: UbxVelocity = (&sol).into();
+
+                        // NAV-PVT does not carry the GPS week: use the one of the
+                        // latest measurements, then unwrap around the week rollover.
+                        if let Some(now) = latest_t {
+                            let (week, _) = now.to_time_of_week();
+                            let nanos = sol.itow() as u64 * 1_000_000;
+
+                            let mut epoch = Epoch::from_time_of_week(week, nanos, TimeScale::GPST);
+                            let dt_s = (epoch - now).to_seconds();
+
+                            if dt_s > 302_400.0 {
+                                epoch -= Duration::from_days(7.0);
+                            } else if dt_s < -302_400.0 {
+                                epoch += Duration::from_days(7.0);
+                            }
+
+                            fixes.push(UbxFix {
+                                epoch,
+                                lat_long_alt_deg_deg_m: (
+                                    sol.latitude(),
+                                    sol.longitude(),
+                                    sol.height_above_ellipsoid(),
+                                ),
+                                h_v_accuracy_m: (
+                                    sol.horizontal_accuracy(),
+                                    sol.vertical_accuracy(),
+                                ),
+                                num_sv: sol.num_satellites(),
+                            });
+                        }
 
                         info!(
                             "ublox lat={:.6}° long={:.6}° alt={:.3}m",
@@ -384,6 +427,12 @@ impl Ublox {
                 }
 
                 candidates.clear();
+            }
+
+            for fix in fixes.drain(..) {
+                if let Err(e) = self.tx.send(Message::UbxFix(fix)).await {
+                    error!("Failed to forward u-blox solution: {}", e);
+                }
             }
 
             // week counter unwrapping requires a time reference

@@ -8,20 +8,22 @@ RT-NAVI
 [![MRSV](https://img.shields.io/badge/MSRV-1.87.0-orange?style=for-the-badge)](https://github.com/rust-lang/rust/releases/tag/1.87.0)
 [![License](https://img.shields.io/badge/license-MPL_2.0-orange?style=for-the-badge&logo=mozilla)](https://github.com/nav-solutions/binex/blob/main/LICENSE)
 
-`rt-navi` is small command-line / terminal UI application that demonstrates
+`rt-navi` is a terminal UI application that demonstrates
 [GNSS-RTK](https://github.com/nav-solutions/gnss-rtk) applies to real-time navigation.
 
 The [`RINEX command line`](https://github.com/nav-solutions/rinex-cli) and several other
-GNSS-Qc examples already demonstrates correct application to post-processing. In this other use case,
-the solver consumes data points right after sampling and is intimitely tied to the hardware.
-We use a UBlox receiver, which is well known and supported in Rust programming language.
-These receivers allow to access the raw data points, the observations are fed to the solver
-and we compare this "manual" solution to the solution found by the ASIC.
+GNSS-Qc examples already demonstrate the application to post-processing. With this application,
+we connect the position solver to raw measurements from a Ublox receiver and compare the manual
+solution to the ASIC solution.
 
-There is no reason `rt-navi` should be tied to the receiver, UBX being the easiest and most stable
-protocol to use for this demo. 
+`rt-navi` is currently limited to absolute navigation, all techniques are available:
+- SPP: single L1 signal modulation
+- CPP: dual L1/L2 or L1/L5 signal modulations
+- PPP: dual L1/L2 or L1/L5 signal phase
 
-`rt-navi` requires a single receiver through a single serial interface.
+`rt-navi` is limited to Ublox receivers, for the simple reason they are well supported in Rust language.
+If others appear, there is no reason not to supported them: this is just an example. In any case, it will remain
+limited to a single hardware interface: no differential ops.
 
 Licensing
 =========
@@ -41,6 +43,7 @@ PPP / RTK
 Differential techniques such as RTK, that require connecting to a remote base are not supported by this app.
 The [`RINEX command line`](https://github.com/nav-solutions/rinex-cli) allows you to run RTK workflows,
 but it will require to save the data points into an intermediate CRINEX or RINEX buffer.
+You may use our [`UBX2RINEX`](https://github.com/nav-solutions/ubx2rinex) command line for that.
 
 Getting started
 ===============
