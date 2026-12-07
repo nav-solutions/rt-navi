@@ -1,5 +1,4 @@
 /*
- * rt-navi is part of the Nav-solutions framework.
  *
  * Authors: Guillaume W. Bres <guillaume.bressaix@gmail.com> et al.
  * (cf. https://github.com/nav-solutions/rt-navi/graphs/contributors)
@@ -108,11 +107,13 @@ async fn main() -> Result<(), Error> {
 
     let environment = Rc::new(EnvironmentBias::default());
 
-    let mut user_profile = UserProfile::default();
-    let mut user_params = UserParameters::default();
+    let user_profile = UserProfile::default();
+    let user_params = UserParameters::default();
 
     let mut cfg = Config::default();
+
     cfg.solver.max_gdop = 10.0;
+    cfg.method = cli.navigation_method();
 
     debug!("deployed with {} {:#?}", user_profile, cfg);
 

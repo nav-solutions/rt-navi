@@ -8,6 +8,8 @@ pub use ubx::CommandBuilder as UbxCommandBuilder;
 
 use clap::{Arg, ArgAction, ArgMatches, ColorChoice, Command, value_parser};
 
+use gnss_rtk::prelude::Method;
+
 pub struct SerialPortOpts {
     pub port_name: String,
     pub port_baud: u32,
@@ -50,6 +52,17 @@ impl Cli {
                             .default_value("9600")
                             .long_help("Serial port baud rate"),
                     )
+                    .next_help_heading("Navigation")
+                    .arg(
+                        Arg::new("spp")
+                            .action(ArgAction::SetTrue)
+                            .long_help("Reduce L1 signal modulation only."),
+                    )
+                    .arg(
+                        Arg::new("cpp")
+                            .action(ArgAction::SetTrue)
+                            .long_help("Reduce to L1/L2 or L1/L5 signal modulations."),
+                    )
                     .next_help_heading("User Interface")
                     .arg(
                         Arg::new("headless")
@@ -68,6 +81,16 @@ Logs are then simply printed to stdout (see RUST_LOG).",
     /// True when the terminal user interface should not be deployed
     pub fn headless(&self) -> bool {
         self.matches.get_flag("headless")
+    }
+
+    pub fn navigation_method(&self) -> Method {
+        if self.matches.get_flag("spp") {
+            Method::SPP
+        } else if self.matches.get_flag("cpp") {
+            Method::CPP
+        } else {
+            Method::PPP
+        }
     }
 
     pub fn serial_port_opts(&self) -> SerialPortOpts {

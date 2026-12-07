@@ -22,7 +22,7 @@ pub enum EphemerisError {
     InvalidConstellation,
 
     /// Only EPH-1, 2 and -3 contribute to this process
-    #[error("GPS/QZSS L1 C/A: alamanch subframes unused")]
+    #[error("GPS/QZSS L1 C/A: almanach subframes unused")]
     InvalidGpsQzssSubframe,
 }
 
