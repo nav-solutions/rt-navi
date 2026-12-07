@@ -28,15 +28,17 @@ extern crate log;
 
 use thiserror::Error;
 
-use gnss_rtk::prelude::{
-    Almanac, Config, EARTH_J2000, Method, Rc, Solver, UserParameters, UserProfile,
-};
+use anise::prelude::MetaAlmanac;
+
+use gnss_rtk::prelude::{Config, EARTH_J2000, Rc, Solver, UserParameters, UserProfile};
 
 use tokio::sync::mpsc;
 
 use ublox::{Message, Ublox};
 
-use crate::{cli::Cli, kepler::KeplerBuffer, time::Time};
+use crate::{
+    bias::EnvironmentBias, cli::Cli, ephemeris::EphemerisBuffer, kepler::KeplerBuffer, time::Time,
+};
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -59,11 +61,13 @@ async fn main() -> Result<(), Error> {
     // cli and user args
     let cli = Cli::new();
 
-    let almanac = Almanac::until_2035().unwrap_or_else(|e| {
+    // Almanac::until_2035() requires anise's "embed_ephem" feature: use the
+    // (default) metaload feature instead. Kernels are downloaded once, then cached.
+    let almanac = MetaAlmanac::latest().unwrap_or_else(|e| {
         panic!("Failed to obtain Almanac definition: {}", e);
     });
 
-    let frame = almanac.frame_from_uid(EARTH_J2000).unwrap_or_else(|e| {
+    let frame = almanac.frame_info(EARTH_J2000).unwrap_or_else(|e| {
         panic!("Failed to obtain Frame definition: {}", e);
     });
 
@@ -74,7 +78,15 @@ async fn main() -> Result<(), Error> {
 
     let time_source = Time {};
 
+    // Keplerian states (from the decoded GPS/QZSS ephemeris):
+    // serves as both OrbitSource and SpacebornBias
     let kepler_buf = Rc::new(KeplerBuffer::new());
+
+    // The solver does not navigate from raw ephemeris yet:
+    // this source remains empty, orbits are proposed by the KeplerBuffer.
+    let eph_source = Rc::new(EphemerisBuffer::new());
+
+    let environment = Rc::new(EnvironmentBias::default());
 
     let mut user_profile = UserProfile::default();
     let mut user_params = UserParameters::default();
@@ -88,10 +100,10 @@ async fn main() -> Result<(), Error> {
         almanac,
         frame,
         cfg,
+        eph_source,
         Rc::clone(&kepler_buf),
         Rc::clone(&kepler_buf),
-        Rc::clone(&kepler_buf),
-        Rc::clone(&kepler_buf),
+        environment,
         time_source,
     );
 
@@ -122,8 +134,8 @@ async fn main() -> Result<(), Error> {
                             let (lat, long, alt) = pvt.lat_long_alt_deg_deg_m;
 
                             info!(
-                                "new solution | lat={:.6}° long={:.6} alt={:.6}m | dt={:.6E}s drift={:.6E}s/s",
-                                lat, long, alt, pvt.clock_offset_s, pvt.clock_drift_s_s
+                                "new solution | lat={:.6}° long={:.6}° alt={:.6}m | dt={:.6E}s gdop={:.2}",
+                                lat, long, alt, pvt.clock_offset_s, pvt.gdop
                             );
                         },
                         Err(e) => {

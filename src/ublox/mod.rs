@@ -3,15 +3,18 @@ use chrono::prelude::*;
 use std::time::Duration as StdDuration;
 
 mod device;
-use device::Device;
+use device::{Device, NavPvt, PacketRef as UbxPacketRef};
 
 use ublox::{
-    AnyPacketRef, Position as UbxPosition, RxmRawx, RxmSfrbx, RxmSfrbxInterpreted,
-    UbxPacketRequest, Velocity as UbxVelocity,
+    GnssFixType, PositionLLA as UbxPosition, UbxPacketRequest, Velocity as UbxVelocity,
     cfg_val::CfgVal,
     packets::{
-        AlignmentToReferenceTime, CfgLayerSet, CfgMsgAllPortsBuilder, CfgRate, CfgRateBuilder,
-        CfgValSetBuilder, GnssFixType, MonVer, NavPvt, PacketRef as UbxPacketRef,
+        cfg_msg::CfgMsgAllPortsBuilder,
+        cfg_rate::{AlignmentToReferenceTime, CfgRate, CfgRateBuilder},
+        cfg_val::{CfgLayerSet, CfgValSet, CfgValSetBuilder},
+        mon_ver::MonVer,
+        rxm_rawx::RxmRawx,
+        rxm_sfrbx::{RxmSfrbx, RxmSfrbxInterpretation},
     },
 };
 
@@ -34,6 +37,26 @@ use gnss_rtk::prelude::{
 };
 
 use crate::kepler::SVKepler;
+
+/// Converts the UBX signal identification (gnssId, sigId) into a [Carrier].
+/// sigId is only reported by the latest generation of receivers (UBX >= 27), older
+/// receivers leave it to zero, which is the L1/E1/B1 signal for all constellations.
+fn gnss_rtk_carrier(constellation: Constellation, sig_id: u8) -> Result<Carrier, Error> {
+    match (constellation, sig_id) {
+        (Constellation::GPS, 0) => Ok(Carrier::L1),
+        (Constellation::GPS, 3 | 4) => Ok(Carrier::L2),
+        (Constellation::GPS, 6 | 7) => Ok(Carrier::L5),
+        (Constellation::QZSS, 0 | 1) => Ok(Carrier::L1),
+        (Constellation::QZSS, 4 | 5) => Ok(Carrier::L2),
+        (Constellation::QZSS, 8 | 9) => Ok(Carrier::L5),
+        (Constellation::Galileo, 0 | 1) => Ok(Carrier::L1),
+        (Constellation::Galileo, 3 | 4) => Ok(Carrier::L5),
+        (Constellation::Galileo, 5 | 6) => Ok(Carrier::E5b),
+        (Constellation::BeiDou, 0 | 1) => Ok(Carrier::B1),
+        (Constellation::SBAS, 0) => Ok(Carrier::L1),
+        (_, sig_id) => Err(Error::NonSupportedSignal(sig_id)),
+    }
+}
 
 pub enum Message {
     /// Kepler update
@@ -103,12 +126,26 @@ impl Ublox {
         cfg_data.push(CfgVal::SignalGalE1Ena(true));
         cfg_data.push(CfgVal::SignalGalE5bEna(true));
 
+        debug!("UBX-CFG-VALSET");
+
+        // into_packet_vec() requires ublox's "alloc" feature
+        let mut cfg_valset = Vec::<u8>::new();
+
         CfgValSetBuilder {
             version: 0,
             layers: CfgLayerSet::RAM,
             reserved1: 0,
             cfg_data: &cfg_data,
-        };
+        }
+        .extend_to(&mut cfg_valset);
+
+        self.device
+            .write_all(&cfg_valset)
+            .unwrap_or_else(|e| panic!("Failed to configure signals: {}", e));
+
+        self.device.wait_for_ack::<CfgValSet>().unwrap_or_else(|e| {
+            panic!("Failed to configure signals: {}", e);
+        });
 
         debug!("UBX-RXM-RAWX");
 
@@ -180,9 +217,12 @@ impl Ublox {
 
     /// Main tasklet
     pub async fn tasklet(&mut self) {
-        let mut latest_t = Epoch::default();
+        let mut latest_t = Option::<Epoch>::None;
         let mut eph_buffer = EphemerisBuffer::new();
         let mut candidates = Vec::<Candidate>::with_capacity(8);
+
+        // latest keplerian state we published, for each satellite
+        let mut published = Vec::<SVKepler>::with_capacity(16);
 
         loop {
             match self.device.on_data_available(|packet| match packet {
@@ -197,10 +237,10 @@ impl Ublox {
 
                 UbxPacketRef::RxmRawx(rawx) => {
                     let week = rawx.week() as u32;
-                    let nanos = rawx.rcv_tow().round() as u64 * 1_000_000_000;
+                    let nanos = (rawx.rcv_tow() * 1.0E9).round() as u64;
                     let t_gpst = Epoch::from_time_of_week(week, nanos, TimeScale::GPST);
 
-                    latest_t = t_gpst;
+                    latest_t = Some(t_gpst);
 
                     candidates.clear();
                     debug!("{} new measurements", t_gpst);
@@ -208,12 +248,19 @@ impl Ublox {
                     for meas in rawx.measurements() {
                         let gnss_id = meas.gnss_id();
 
-                        let carrier = Carrier::L1;
-
                         let constell = match gnss_rtk_id(gnss_id) {
                             Ok(constell) => constell,
                             Err(e) => {
                                 error!("non supported constellation: {}", e);
+                                continue;
+                            },
+                        };
+
+                        // sigId is located in the "reserved2" byte of RXM-RAWX
+                        let carrier = match gnss_rtk_carrier(constell, meas.reserved2()) {
+                            Ok(carrier) => carrier,
+                            Err(e) => {
+                                trace!("{}: {}", constell, e);
                                 continue;
                             },
                         };
@@ -232,7 +279,7 @@ impl Ublox {
                             // In cycles !
                             //         .with_ambiguous_phase_range_m(meas.cp_mes());
 
-                            let mut cd = Candidate::new(sv, t_gpst, vec![observation]);
+                            let cd = Candidate::new(sv, t_gpst, vec![observation]);
                             candidates.push(cd);
                         }
                     }
@@ -281,11 +328,11 @@ impl Ublox {
                                     //     );
                                     // }
                                     // debug!("\n");
-                                    if let Some(interprated) = sfrbx.interpret() {
-                                        match interprated {
-                                            RxmSfrbxInterpreted::GpsQzss(gps) => {
-                                                debug!("UBX-SFRBX ({}) - {:?}", sv, gps);
-                                                eph_buffer.update_gps_qzss_subframe(sv, gps);
+                                    if let Some(interpretation) = sfrbx.interpret() {
+                                        match interpretation {
+                                            RxmSfrbxInterpretation::GpsQzssLnavSubf(subf) => {
+                                                debug!("UBX-SFRBX ({}) - {:?}", sv, subf);
+                                                eph_buffer.update_gps_qzss_subframe(sv, subf);
                                             },
                                         }
                                     }
@@ -339,11 +386,27 @@ impl Ublox {
                 candidates.clear();
             }
 
-            for sat_kepler in eph_buffer.resolved_keplerian_states(latest_t) {
+            // week counter unwrapping requires a time reference
+            let Some(now) = latest_t else {
+                continue;
+            };
+
+            // only publish new (or updated) keplerian states
+            let updates = eph_buffer
+                .resolved_keplerian_states(now)
+                .filter(|kepler| !published.contains(kepler))
+                .collect::<Vec<_>>();
+
+            for keplerian in updates {
+                let sv = keplerian.sv;
+
                 match self.tx.send(Message::Kepler(keplerian)).await {
-                    Ok(_) => {},
+                    Ok(_) => {
+                        published.retain(|k| k.sv != sv);
+                        published.push(keplerian);
+                    },
                     Err(e) => {
-                        error!("Failed to update {} keplerian state: {}", eph.sv, e);
+                        error!("Failed to update {} keplerian state: {}", sv, e);
                     },
                 }
             }

@@ -5,22 +5,85 @@ use std::{
 
 use serialport::SerialPort;
 
-use ublox::{AnyPacketRef, Parser, UbxPacketMeta};
+use ublox::{Parser, UbxPacket, UbxPacketMeta};
+
+// Since ublox v0.11, the parser and the packet definitions are protocol specific.
+// We select one single UBX protocol at build time: when several of our `ubxXX`
+// features are active (`default` always brings `ubx23`), the most recent one wins.
+
+#[cfg(feature = "ubx31")]
+pub use ublox::{
+    packets::nav_pvt::proto31::NavPvt,
+    proto31::{PacketRef, Proto31 as Protocol},
+};
+
+#[cfg(all(feature = "ubx27", not(feature = "ubx31")))]
+pub use ublox::{
+    packets::nav_pvt::proto27::NavPvt,
+    proto27::{PacketRef, Proto27 as Protocol},
+};
+
+#[cfg(all(feature = "ubx23", not(any(feature = "ubx27", feature = "ubx31"))))]
+pub use ublox::{
+    packets::nav_pvt::proto23::NavPvt,
+    proto23::{PacketRef, Proto23 as Protocol},
+};
+
+#[cfg(all(
+    feature = "ubx14",
+    not(any(feature = "ubx23", feature = "ubx27", feature = "ubx31"))
+))]
+pub use ublox::{
+    packets::nav_pvt::proto14::NavPvt,
+    proto14::{PacketRef, Proto14 as Protocol},
+};
+
+#[cfg(not(any(
+    feature = "ubx14",
+    feature = "ubx23",
+    feature = "ubx27",
+    feature = "ubx31"
+)))]
+compile_error!("select one UBX protocol: ubx14, ubx23, ubx27 or ubx31");
+
+/// Unwraps the generic [UbxPacket] into the [PacketRef] of the selected protocol.
+/// Our [Parser] is tied to [Protocol], so other variants can never be produced.
+#[allow(unreachable_patterns)]
+fn protocol_packet(packet: UbxPacket<'_>) -> Option<PacketRef<'_>> {
+    match packet {
+        #[cfg(feature = "ubx31")]
+        UbxPacket::Proto31(packet) => Some(packet),
+
+        #[cfg(all(feature = "ubx27", not(feature = "ubx31")))]
+        UbxPacket::Proto27(packet) => Some(packet),
+
+        #[cfg(all(feature = "ubx23", not(any(feature = "ubx27", feature = "ubx31"))))]
+        UbxPacket::Proto23(packet) => Some(packet),
+
+        #[cfg(all(
+            feature = "ubx14",
+            not(any(feature = "ubx23", feature = "ubx27", feature = "ubx31"))
+        ))]
+        UbxPacket::Proto14(packet) => Some(packet),
+
+        _ => None,
+    }
+}
 
 pub trait UbxPacketHandler {
     fn handle(&mut self, _packet: PacketRef<'_>) {}
 }
 
 /// Implement handler for simple callbacks / closures
-impl<F: FnMut(AnyPacketRef)> UbxPacketHandler for F {
-    fn handle(&mut self, package: PacketRef) {
-        self(package)
+impl<F: FnMut(PacketRef<'_>)> UbxPacketHandler for F {
+    fn handle(&mut self, packet: PacketRef<'_>) {
+        self(packet)
     }
 }
 
 pub struct Device {
-    /// UBX [Parser]
-    parser: Parser<Vec<u8>>,
+    /// UBX [Parser], tied to the selected [Protocol]
+    parser: Parser<Vec<u8>, Protocol>,
 
     /// [SerialPort]
     port: Box<dyn SerialPort>,
@@ -29,7 +92,7 @@ pub struct Device {
 impl Device {
     /// Creates a new U-Blox [Device] parser
     pub fn new(port: Box<dyn SerialPort>) -> Device {
-        let parser = Parser::default();
+        let parser = Parser::<Vec<u8>, Protocol>::default();
         Device { port, parser }
     }
 
@@ -72,10 +135,7 @@ impl Device {
         self.port.write_all(data)
     }
 
-    pub fn on_data_available<F: FnMut(ublox::AnyPacketRef)>(
-        &mut self,
-        mut callback: F,
-    ) -> IoResult<()> {
+    pub fn on_data_available<F: FnMut(PacketRef<'_>)>(&mut self, mut callback: F) -> IoResult<()> {
         self.process(&mut callback)
     }
 
@@ -95,7 +155,9 @@ impl Device {
             loop {
                 match it.next() {
                     Some(Ok(packet)) => {
-                        handler.handle(packet);
+                        if let Some(packet) = protocol_packet(packet) {
+                            handler.handle(packet);
+                        }
                     },
                     Some(Err(e)) => {
                         eprintln!("Malformed packet, ignore it; cause {e}");
@@ -118,8 +180,8 @@ impl Device {
 
         while !found_packet {
             self.on_data_available(|packet| {
-                if let AnyPacketRef::AckAck(ack) = packet {
-                    if ack.class() == T::CLASS && ack.msg_id() == T::ID {
+                if let PacketRef::AckAck(ack) = packet {
+                    if ack.is_ack_for::<T>() {
                         found_packet = true;
                     }
                 }

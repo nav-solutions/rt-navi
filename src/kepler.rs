@@ -3,14 +3,8 @@ use log::debug;
 use std::{cell::RefCell, f64::consts::PI};
 
 use gnss_rtk::prelude::{
-    // Duration,
-    Epoch,
-    Frame,
-    Orbit,
-    OrbitSource,
-    // SPEED_OF_LIGHT_M_S,
-    SV,
-    TimeScale,
+    BiasRuntime, Duration, Epoch, Frame, Orbit, OrbitSource, SV, SatelliteClockCorrection,
+    SpacebornBias, TimeScale,
 };
 
 use gnss_protos::gps::lnav::{GpsQzssLnavSubframe1, GpsQzssLnavSubframe2, GpsQzssLnavSubframe3};
@@ -19,7 +13,7 @@ use gnss_protos::gps::lnav::{GpsQzssLnavSubframe1, GpsQzssLnavSubframe2, GpsQzss
 
 use nalgebra::{Rotation3, Vector3};
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, PartialEq)]
 pub struct SVKepler {
     pub sv: SV,
     a: f64,
@@ -41,6 +35,10 @@ pub struct SVKepler {
     toc: Epoch,
     toe: Epoch,
     toe_s: f64,
+    af0: f64,
+    af1: f64,
+    af2: f64,
+    tgd: f64,
 }
 
 impl SVKepler {
@@ -74,7 +72,20 @@ impl SVKepler {
             omega: sbf3.omega * PI,
             omega0: sbf3.omega0 * PI,
             omega_dot: sbf3.omega_dot * PI,
+            af0: sbf1.af0,
+            af1: sbf1.af1,
+            af2: sbf1.af2,
+            tgd: sbf1.tgd,
         }
+    }
+
+    /// Satellite clock correction at specified [Epoch], from the broadcast
+    /// polynomial. The relativistic term is left to the solver.
+    pub fn clock_correction_at(&self, epoch: Epoch) -> SatelliteClockCorrection {
+        // ToC is an absolute Epoch: no week crossover to handle.
+        let dt = (epoch.to_time_scale(self.toc.time_scale) - self.toc).to_seconds();
+        let dt_sv = self.af0 + self.af1 * dt + self.af2 * dt.powi(2);
+        SatelliteClockCorrection::without_relativistic_correction_s(dt_sv)
     }
 }
 
@@ -119,29 +130,30 @@ impl OrbitSource for KeplerBuffer {
         let (omega0, omega, omega_dot) = (sv_data.omega0, sv_data.omega, sv_data.omega_dot);
 
         let t_gpst = epoch.to_time_scale(TimeScale::GPST);
+        let toe_gpst = sv_data.toe.to_time_scale(TimeScale::GPST);
 
-        let t_k = (t_gpst - sv_data.toe_gpst).to_seconds();
-        debug!("{}({}) - toe={} t_k={}", t_gpst, sv, sv_data.toe_gpst, t_k);
+        // ToE is an absolute Epoch: no week crossover to handle.
+        let t_k = (t_gpst - toe_gpst).to_seconds();
+        debug!("{}({}) - toe={} t_k={}", t_gpst, sv, toe_gpst, t_k);
 
         let n0 = (GM_M3_S2 / a_3).sqrt();
         let n = n0 + sv_data.delta_n;
         let m = sv_data.m0 + n * t_k;
 
-        let mut e_k = 0.0_f64;
-        let mut e_k_lst = 0.0_f64;
+        // Kepler's equation (fixed point iteration, converges quickly for e << 1)
+        let mut e_k = m;
 
-        loop {
-            e_k = m + e * e_k_lst.sin();
-            if (e_k - e_k_lst).abs() < 1e-10 {
+        for _ in 0..30 {
+            let e_k_next = m + e * e_k.sin();
+            let converged = (e_k_next - e_k).abs() < 1e-12;
+            e_k = e_k_next;
+            if converged {
                 break;
             }
-
-            e_k_lst = e_k;
         }
 
         let (sin_e_k, cos_e_k) = e_k.sin_cos();
         let v_k = ((1.0 - e_2).sqrt() * sin_e_k).atan2(cos_e_k - e);
-        let (sin_v_k, cos_v_k) = v_k.sin_cos();
 
         let phi = v_k + omega;
         let (sin_2phi, cos_2phi) = (2.0 * phi).sin_cos();
@@ -175,5 +187,29 @@ impl OrbitSource for KeplerBuffer {
         debug!("{}({}) x={}km y={}km z={}km", t_gpst, sv, x_km, y_km, z_km);
 
         Some(Orbit::from_position(x_km, y_km, z_km, t_gpst, frame))
+    }
+}
+
+impl SpacebornBias for KeplerBuffer {
+    fn clock_bias(&self, rtm: &BiasRuntime) -> SatelliteClockCorrection {
+        self.buffer
+            .borrow()
+            .iter()
+            .find(|buf| buf.sv == rtm.sv)
+            .map(|buf| buf.clock_correction_at(rtm.epoch))
+            .unwrap_or_default()
+    }
+
+    fn group_delay(&self, rtm: &BiasRuntime) -> Duration {
+        self.buffer
+            .borrow()
+            .iter()
+            .find(|buf| buf.sv == rtm.sv)
+            .map(|buf| Duration::from_seconds(buf.tgd))
+            .unwrap_or(Duration::ZERO)
+    }
+
+    fn mw_bias(&self, _: &BiasRuntime) -> f64 {
+        0.0
     }
 }

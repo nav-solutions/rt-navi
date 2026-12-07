@@ -60,15 +60,16 @@ impl EphemerisBuffer {
 
     /// Browse (iterates) all resolved & validated keplerian states
     /// in current buffer
-    pub fn resolved_keplerian_states(&self, now: Epoch) -> Box<impl Iterator<Item = SVKepler>> {
+    pub fn resolved_keplerian_states(
+        &self,
+        now: Epoch,
+    ) -> Box<impl Iterator<Item = SVKepler> + '_> {
         // browses all GPS/QZSS satellites
         Box::new(
             self.gps_qzss
                 .iter()
-                .filter_map(|satellite| match satellite.validate() {
-                    Some(validated) => Some(validated),
-                    _ => None,
-                }),
+                .filter_map(|satellite| satellite.validate())
+                .map(move |validated| validated.to_kepler(now)),
         )
     }
 }
@@ -130,7 +131,7 @@ impl SpacebornBias for EphemerisBuffer {
 }
 
 impl EphemerisSource for EphemerisBuffer {
-    fn ephemeris_data(&self, epoch: Epoch, satellite: SV) -> Option<Ephemeris> {
+    fn ephemeris_data(&self, _: Epoch, _: SV) -> Option<Ephemeris> {
         // TODO: replaced by internal solver
         None
     }
