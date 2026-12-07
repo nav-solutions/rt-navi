@@ -195,7 +195,7 @@ impl Ublox {
             .write_all(
                 &CfgRateBuilder {
                     measure_rate_ms,
-                    nav_rate: 10,
+                    nav_rate: 1,
                     time_ref,
                 }
                 .into_packet_bytes(),
